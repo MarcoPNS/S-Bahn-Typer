@@ -28,10 +28,22 @@ body {
   border-radius: 2px;
   padding: 16px 32px;
   display: flex;
+  position: relative;
   align-items: center;
   justify-content: center;
   box-shadow: 0 4px 20px rgba(37, 36, 74, 0.3);
   border: 3px solid var(--db-signalweiss);
+  width: 100%;
+  
+  &::after {
+    content: '';
+    width: 12px;
+    background: silver;
+    height: 100%;
+    position: absolute;
+    top: 100%;
+    display: block;
+  }
 }
 
 .station-target {
