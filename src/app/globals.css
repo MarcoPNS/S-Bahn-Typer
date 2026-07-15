@@ -34,7 +34,7 @@ body {
   box-shadow: 0 4px 20px rgba(37, 36, 74, 0.3);
   border: 3px solid var(--db-signalweiss);
   width: 100%;
-  
+
   &::after {
     content: '';
     width: 12px;

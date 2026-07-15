@@ -165,7 +165,7 @@ function PlayContent() {
           line={line}
           currentStationIndex={state.currentStationIndex}
           typedLength={state.typedText.length}
-          zoom={1.5}
+          zoom={3}
         />
       </div>
 

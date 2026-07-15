@@ -223,9 +223,9 @@ function StationDot({
       )}
       {(isActiveLine || station.type === 'main') && (
         <text
-          x={0}
-          y={-radius - 5}
-          textAnchor="middle"
+          x={radius + 9}
+          y={0}
+          textAnchor="start"
           fontSize={station.type === 'main' ? '11' : '9'}
           fontWeight={isCurrent ? '700' : station.type === 'main' ? '600' : '400'}
           fill={isCurrent ? lineColor : isActiveLine ? '#333' : '#999'}
@@ -233,6 +233,7 @@ function StationDot({
           stroke="white"
           strokeWidth="2.5"
           paintOrder="stroke"
+          style={{ transform: 'rotate(-45deg)' }}
         >
           {station.name}
         </text>
