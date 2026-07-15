@@ -1,0 +1,151 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f8f8f8;
+  --foreground: #1a1a1a;
+  --sbahn-green: #00843D;
+  --sbahn-red: #A5352B;
+  --db-nachtblau: #25244A;
+  --db-signalweiss: #F4F4F4;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+}
+
+.sbahn-sign {
+  background: var(--db-nachtblau);
+  border-radius: 8px;
+  padding: 12px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 4px 20px rgba(37, 36, 74, 0.3);
+  border: 2px solid rgba(255, 255, 255, 0.1);
+}
+
+.sbahn-sign-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sbahn-icon {
+  background: var(--sbahn-green);
+  color: white;
+  font-weight: 900;
+  font-size: 20px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: system-ui, sans-serif;
+  border: 2px solid white;
+}
+
+.station-target {
+  display: flex;
+  gap: 2px;
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--db-signalweiss);
+  letter-spacing: 0.02em;
+}
+
+.char-glyph {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 1px;
+  border-radius: 4px;
+  transition: all 0.1s ease;
+}
+
+.char-glyph.correct {
+  color: var(--db-signalweiss);
+  opacity: 1;
+}
+
+.char-glyph.incorrect {
+  color: #ff6b6b;
+  background: rgba(255, 107, 107, 0.2);
+}
+
+.char-glyph.pending {
+  color: rgba(244, 244, 244, 0.4);
+}
+
+.typing-caret {
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--db-signalweiss);
+  border-radius: 2px;
+  animation: blink 1s infinite;
+}
+
+@keyframes blink {
+  0%, 50% { opacity: 1; }
+  51%, 100% { opacity: 0; }
+}
+
+.glyph-base {
+  position: relative;
+  z-index: 1;
+}
+
+.game-screen {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: linear-gradient(180deg, #e8f4f8 0%, #f8f8f8 100%);
+}
+
+.game-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 24px;
+  background: white;
+  border-bottom: 1px solid #e5e5e5;
+  z-index: 10;
+}
+
+.map-area {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+
+.dashboard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px;
+  background: white;
+  border-top: 1px solid #e5e5e5;
+}
+
+.station-input-area {
+  display: flex;
+  justify-content: center;
+  padding: 24px;
+  background: white;
+  border-top: 1px solid #e5e5e5;
+}
