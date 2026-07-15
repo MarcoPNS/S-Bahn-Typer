@@ -48,7 +48,7 @@ export default function Home() {
         </button>
 
         <p className="text-xs text-zinc-400 mt-6">
-          Currently available: Berlin S-Bahn
+          Disclaimer: This is just a little fun project. I'm not affiliated with the Deutsche Bahn or any other public transportation providers.
         </p>
       </div>
     </div>
