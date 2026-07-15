@@ -21,8 +21,8 @@ import {
 function PlayContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const networkId = searchParams.get('city') || 'berlin';
-  const lineId = searchParams.get('line') || 's41';
+  const networkId = searchParams.get('city') || 'rhein-ruhr';
+  const lineId = searchParams.get('line') || 's5';
 
   const result = getLineById(networkId, lineId);
   const network = result?.network;
