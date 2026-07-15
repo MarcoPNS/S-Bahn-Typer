@@ -25,44 +25,22 @@ body {
 
 .sbahn-sign {
   background: var(--db-nachtblau);
-  border-radius: 8px;
-  padding: 12px 24px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  box-shadow: 0 4px 20px rgba(37, 36, 74, 0.3);
-  border: 2px solid rgba(255, 255, 255, 0.1);
-}
-
-.sbahn-sign-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.sbahn-icon {
-  background: var(--sbahn-green);
-  color: white;
-  font-weight: 900;
-  font-size: 20px;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
+  border-radius: 2px;
+  padding: 16px 32px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: system-ui, sans-serif;
-  border: 2px solid white;
+  box-shadow: 0 4px 20px rgba(37, 36, 74, 0.3);
+  border: 3px solid var(--db-signalweiss);
 }
 
 .station-target {
   display: flex;
-  gap: 2px;
-  font-size: 28px;
-  font-weight: 600;
+  gap: 0;
+  font-size: 32px;
+  font-weight: 700;
   color: var(--db-signalweiss);
-  letter-spacing: 0.02em;
+  letter-spacing: 0.05em;
 }
 
 .char-glyph {
@@ -70,9 +48,13 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 1px;
-  border-radius: 4px;
+  min-width: 0.3em;
+  padding: 0 1px;
   transition: all 0.1s ease;
+}
+
+.char-glyph.space {
+  min-width: 0.5em;
 }
 
 .char-glyph.correct {

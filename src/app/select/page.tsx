@@ -2,13 +2,13 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { cities } from '@/data';
+import { networks } from '@/data';
 
 export default function SelectPage() {
   const router = useRouter();
   const [selectedCity, setSelectedCity] = useState<string | null>(null);
 
-  const city = cities.find(c => c.id === selectedCity);
+  const city = networks.find(c => c.id === selectedCity);
 
   return (
     <div className="min-h-screen bg-zinc-50 flex flex-col">
@@ -41,7 +41,7 @@ export default function SelectPage() {
             <p className="text-zinc-500 mb-8">Select an S-Bahn network to explore</p>
 
             <div className="grid gap-4 md:grid-cols-2">
-              {cities.map((c) => (
+              {networks.map((c) => (
                 <button
                   key={c.id}
                   onClick={() => setSelectedCity(c.id)}
@@ -98,7 +98,7 @@ export default function SelectPage() {
                       {line.name}
                     </h3>
                     <p className="text-sm text-zinc-500">
-                      {line.stations.length} stations
+                      {line.stops.length} stations
                     </p>
                   </div>
                   <div className="text-zinc-400 group-hover:text-zinc-600 transition-colors">

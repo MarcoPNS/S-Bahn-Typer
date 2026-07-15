@@ -1,13 +1,13 @@
 'use client';
 
 import { Suspense } from 'react';
-import { useReducer, useEffect, useCallback, useState } from 'react';
+import { useReducer, useEffect, useCallback, useState, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { SbahnMap } from '@/components/SbahnMap';
 import { StationInput } from '@/components/StationInput';
 import { Speedometer } from '@/components/Speedometer';
 import { ProgressBar } from '@/components/ProgressBar';
-import { getLineById } from '@/data';
+import { getLineById, resolveStations } from '@/data';
 import {
   gameReducer,
   initialState,
@@ -21,31 +21,37 @@ import {
 function PlayContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const cityId = searchParams.get('city') || 'berlin';
+  const networkId = searchParams.get('city') || 'berlin';
   const lineId = searchParams.get('line') || 's41';
 
-  const line = getLineById(cityId, lineId);
+  const result = getLineById(networkId, lineId);
+  const network = result?.network;
+  const line = result?.line;
+  const resolvedStations = useMemo(
+    () => (network && line ? resolveStations(network, line) : []),
+    [network, line]
+  );
 
   const [state, dispatch] = useReducer(gameReducer, initialState);
   const [wpm, setWpm] = useState(0);
   const [speed, setSpeed] = useState(0);
   const [elapsedTime, setElapsedTime] = useState(0);
 
-  const currentStation = line?.stations[state.currentStationIndex];
-  const previousStation = line?.stations[state.currentStationIndex - 1];
-  const nextStation = line?.stations[state.currentStationIndex + 1];
+  const currentStation = resolvedStations[state.currentStationIndex];
+  const previousStation = resolvedStations[state.currentStationIndex - 1];
+  const nextStation = resolvedStations[state.currentStationIndex + 1];
 
   useEffect(() => {
     dispatch({ type: 'START_GAME' });
   }, []);
 
   useEffect(() => {
-    if (!line) return;
+    if (resolvedStations.length === 0) return;
     const interval = setInterval(() => {
       setWpm(calculateLiveWPM(state.typedText, state.startTime));
       setSpeed(
         calculateSpeed(
-          line.stations,
+          resolvedStations,
           state.stationTimes,
           state.currentStationIndex,
           state.startTime
@@ -56,20 +62,20 @@ function PlayContent() {
       }
     }, 100);
     return () => clearInterval(interval);
-  }, [state.typedText, state.startTime, state.stationTimes, state.currentStationIndex, line]);
+  }, [state.typedText, state.startTime, state.stationTimes, state.currentStationIndex, resolvedStations]);
 
   const handleType = useCallback(
     (char: string) => {
       if (!currentStation || !line || state.isComplete) return;
 
-      const expectedChar = currentStation.name[state.typedText.length];
+      const expectedChar = currentStation.station.name[state.typedText.length];
       const isCorrect = char.toLowerCase() === expectedChar?.toLowerCase();
 
       dispatch({ type: 'TYPE_CHAR', char, isCorrect });
 
       const newTypedText = state.typedText + char;
-      if (checkStationComplete(newTypedText, currentStation.name)) {
-        if (state.currentStationIndex >= line.stations.length - 1) {
+      if (checkStationComplete(newTypedText, currentStation.station.name)) {
+        if (state.currentStationIndex >= resolvedStations.length - 1) {
           dispatch({ type: 'END_GAME' });
           const endTime = Date.now();
           const finalState = {
@@ -83,10 +89,10 @@ function PlayContent() {
           };
           const results = buildResults(
             finalState,
-            line.stations,
+            resolvedStations,
             line.name,
             line.color,
-            cityId,
+            networkId,
             lineId
           );
           sessionStorage.setItem('gameResults', JSON.stringify(results));
@@ -96,7 +102,7 @@ function PlayContent() {
         }
       }
     },
-    [currentStation, state, line, router, cityId, lineId]
+    [currentStation, state, line, router, networkId, lineId, resolvedStations]
   );
 
   const handleDelete = useCallback(() => {
@@ -105,7 +111,7 @@ function PlayContent() {
     }
   }, [state.typedText.length]);
 
-  if (!line || !currentStation) {
+  if (!network || !line || !currentStation) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
@@ -155,6 +161,7 @@ function PlayContent() {
 
       <div className="map-area">
         <SbahnMap
+          network={network}
           line={line}
           currentStationIndex={state.currentStationIndex}
           typedLength={state.typedText.length}
@@ -167,7 +174,7 @@ function PlayContent() {
         <div className="flex-1 max-w-md mx-8">
           <ProgressBar
             current={state.currentStationIndex}
-            total={line.stations.length}
+            total={resolvedStations.length}
             color={line.color}
           />
         </div>

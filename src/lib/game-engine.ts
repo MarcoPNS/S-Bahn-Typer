@@ -1,4 +1,4 @@
-import { Station } from '@/data/types';
+import { ResolvedStation } from '@/data/types';
 
 export interface GameState {
   currentStationIndex: number;
@@ -127,7 +127,7 @@ export function calculateAccuracy(
 }
 
 export function calculateSpeed(
-  stations: Station[],
+  stations: ResolvedStation[],
   stationTimes: number[],
   currentStationIndex: number,
   startTime: number | null
@@ -147,7 +147,7 @@ export function calculateSpeed(
 }
 
 export function calculateTopSpeed(
-  stations: Station[],
+  stations: ResolvedStation[],
   stationTimes: number[],
   startTime: number | null
 ): number {
@@ -168,13 +168,13 @@ export function calculateTopSpeed(
   return Math.round(topSpeed);
 }
 
-export function calculateTotalDistance(stations: Station[]): number {
+export function calculateTotalDistance(stations: ResolvedStation[]): number {
   return stations.reduce((sum, s) => sum + s.distanceKm, 0);
 }
 
 export function buildResults(
   state: GameState,
-  stations: Station[],
+  stations: ResolvedStation[],
   lineName: string,
   lineColor: string,
   cityId: string,
