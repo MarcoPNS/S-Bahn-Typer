@@ -1,34 +1,43 @@
 import { ResolvedStation } from '@/data/types';
 
+/**
+ * Current state of an active game session.
+ */
 export interface GameState {
-  currentStationIndex: number;
-  typedText: string;
-  errors: number;
-  totalKeystrokes: number;
-  startTime: number | null;
-  endTime: number | null;
-  isComplete: boolean;
-  stationTimes: number[];
-  totalCharsTyped: number;
+  currentStationIndex: number;  // Index of the station currently being typed
+  typedText: string;            // Text typed so far for current station
+  errors: number;               // Number of incorrect keystrokes
+  totalKeystrokes: number;      // Total keystrokes including corrections
+  startTime: number | null;     // Game start timestamp (ms)
+  endTime: number | null;       // Game end timestamp (ms)
+  isComplete: boolean;          // Whether the game has finished
+  stationTimes: number[];       // Timestamps when each station was completed
+  totalCharsTyped: number;      // Total correct characters typed
 }
 
+/**
+ * Final results of a completed game, used for display on results page.
+ */
 export interface GameResults {
   lineName: string;
   lineColor: string;
   cityId: string;
   lineId: string;
-  totalTime: number;
-  wpm: number;
-  accuracy: number;
-  avgSpeed: number;
-  topSpeed: number;
-  totalDistance: number;
-  stationCount: number;
+  totalTime: number;        // Duration in milliseconds
+  wpm: number;              // Words per minute (chars / 5 / minutes)
+  accuracy: number;         // Percentage of correct keystrokes
+  avgSpeed: number;         // Average speed in km/h
+  topSpeed: number;         // Peak speed in km/h
+  totalDistance: number;    // Total route distance in km
+  stationCount: number;     // Number of stations on the line
   totalKeystrokes: number;
   errors: number;
   stationTimes: number[];
 }
 
+/**
+ * Actions that can be dispatched to the game reducer.
+ */
 export type GameAction =
   | { type: 'START_GAME' }
   | { type: 'TYPE_CHAR'; char: string; isCorrect: boolean }
@@ -36,6 +45,9 @@ export type GameAction =
   | { type: 'COMPLETE_STATION' }
   | { type: 'END_GAME' };
 
+/**
+ * Initial state for a new game session.
+ */
 export const initialState: GameState = {
   currentStationIndex: 0,
   typedText: '',
@@ -48,6 +60,10 @@ export const initialState: GameState = {
   totalCharsTyped: 0,
 };
 
+/**
+ * Reducer function that manages game state transitions.
+ * Handles typing, corrections, station completion, and game flow.
+ */
 export function gameReducer(state: GameState, action: GameAction): GameState {
   switch (action.type) {
     case 'START_GAME':
@@ -94,6 +110,15 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
   }
 }
 
+/**
+ * Calculates typing speed in words per minute.
+ * Uses standard WPM formula: (characters / 5) / minutes.
+ * 
+ * @param totalChars - Total number of characters typed
+ * @param startTime - Game start timestamp in milliseconds
+ * @param endTime - Optional end timestamp (defaults to now)
+ * @returns WPM rounded to nearest integer
+ */
 export function calculateWPM(
   totalChars: number,
   startTime: number | null,
@@ -107,6 +132,10 @@ export function calculateWPM(
   return Math.round(words / elapsedMinutes);
 }
 
+/**
+ * Calculates current WPM in real-time during gameplay.
+ * Used for live speed display on the game screen.
+ */
 export function calculateLiveWPM(
   typedText: string,
   startTime: number | null
@@ -118,6 +147,13 @@ export function calculateLiveWPM(
   return Math.round(words / elapsedMinutes);
 }
 
+/**
+ * Calculates typing accuracy as a percentage.
+ * 
+ * @param totalKeystrokes - Total number of keystrokes made
+ * @param errors - Number of incorrect keystrokes
+ * @returns Accuracy percentage (0-100), returns 100 if no keystrokes yet
+ */
 export function calculateAccuracy(
   totalKeystrokes: number,
   errors: number
@@ -126,6 +162,16 @@ export function calculateAccuracy(
   return Math.round(((totalKeystrokes - errors) / totalKeystrokes) * 100);
 }
 
+/**
+ * Calculates average travel speed based on distance covered and time elapsed.
+ * Converts typing progress into train speed (km/h).
+ * 
+ * @param stations - Array of stations with distance information
+ * @param stationTimes - Timestamps when each station was completed
+ * @param currentStationIndex - Current progress in the route
+ * @param startTime - Game start timestamp
+ * @returns Average speed in km/h, rounded to nearest integer
+ */
 export function calculateSpeed(
   stations: ResolvedStation[],
   stationTimes: number[],
@@ -146,6 +192,15 @@ export function calculateSpeed(
   return Math.round(totalDistance / elapsedHours);
 }
 
+/**
+ * Calculates the maximum speed achieved between any two consecutive stations.
+ * Identifies the fastest segment of the journey.
+ * 
+ * @param stations - Array of stations with distance information
+ * @param stationTimes - Timestamps when each station was completed
+ * @param startTime - Game start timestamp
+ * @returns Top speed in km/h for the fastest segment
+ */
 export function calculateTopSpeed(
   stations: ResolvedStation[],
   stationTimes: number[],
@@ -168,10 +223,20 @@ export function calculateTopSpeed(
   return Math.round(topSpeed);
 }
 
+/**
+ * Sums up the total distance of all stations on a line.
+ * 
+ * @param stations - Array of stations with distance information
+ * @returns Total distance in kilometers
+ */
 export function calculateTotalDistance(stations: ResolvedStation[]): number {
   return stations.reduce((sum, s) => sum + s.distanceKm, 0);
 }
 
+/**
+ * Builds a complete game results object from the final game state.
+ * Aggregates all statistics for display on the results page.
+ */
 export function buildResults(
   state: GameState,
   stations: ResolvedStation[],
@@ -200,6 +265,14 @@ export function buildResults(
   };
 }
 
+/**
+ * Checks if the typed text matches the target station name.
+ * Case-insensitive comparison.
+ * 
+ * @param typedText - Text the user has typed
+ * @param stationName - Target station name
+ * @returns true if they match (ignoring case)
+ */
 export function checkStationComplete(
   typedText: string,
   stationName: string
@@ -207,6 +280,15 @@ export function checkStationComplete(
   return typedText.toLowerCase() === stationName.toLowerCase();
 }
 
+/**
+ * Determines the status of a character at a specific position.
+ * Used for visual feedback in the typing interface.
+ * 
+ * @param typedText - Text typed so far
+ * @param stationName - Target station name
+ * @param index - Character position to check
+ * @returns 'correct' if typed and matches, 'incorrect' if typed but wrong, 'pending' if not yet typed
+ */
 export function getCurrentChar(
   typedText: string,
   stationName: string,
