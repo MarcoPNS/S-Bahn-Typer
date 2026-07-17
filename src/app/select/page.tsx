@@ -4,6 +4,11 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { networks } from '@/data';
 
+function parseLineNumber(lineId: string): number {
+  const match = lineId.match(/\d+/);
+  return match ? parseInt(match[0], 10) : 0;
+}
+
 export default function SelectPage() {
   const router = useRouter();
   const [selectedCity, setSelectedCity] = useState<string | null>(null);
@@ -61,7 +66,7 @@ export default function SelectPage() {
                     </div>
                   </div>
                   <div className="flex gap-2 flex-wrap">
-                    {c.lines.map((line) => (
+                    {[...c.lines].sort((a, b) => parseLineNumber(a.id) - parseLineNumber(b.id)).map((line) => (
                       <span
                         key={line.id}
                         className="px-2 py-1 rounded text-xs font-medium text-white"
@@ -81,7 +86,7 @@ export default function SelectPage() {
             <p className="text-zinc-500 mb-8">Choose a line to start typing</p>
 
             <div className="grid gap-4">
-              {city.lines.map((line) => (
+              {[...city.lines].sort((a, b) => parseLineNumber(a.id) - parseLineNumber(b.id)).map((line) => (
                 <button
                   key={line.id}
                   onClick={() => router.push(`/play?city=${city.id}&line=${line.id}`)}
