@@ -9,6 +9,7 @@ export function Train({ x, y, angle, color }: TrainProps) {
   return (
     <g
       className="map-train"
+      aria-hidden="true"
       transform={`translate(${x} ${y}) rotate(${angle}) scale(0.9)`}
     >
       <rect

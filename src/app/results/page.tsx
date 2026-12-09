@@ -1,118 +1,139 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useCallback, useSyncExternalStore } from 'react';
+import Link from 'next/link';
 import { GameResults } from '@/lib/game-engine';
+import { formatDecimal, formatDuration, formatInteger } from '@/lib/format';
+
+const STORAGE_KEY = 'gameResults';
+
+function subscribe(onChange: () => void) {
+  window.addEventListener('storage', onChange);
+  return () => window.removeEventListener('storage', onChange);
+}
+
+// Parsing the raw string yields a new object every time, so the parsed value
+// is memoized against the exact string it came from. React requires a stable
+// snapshot to avoid an infinite render loop.
+let cachedRaw: string | null = null;
+let cachedParsed: GameResults | null = null;
+
+function parseResults(raw: string | null): GameResults | null {
+  if (raw === null) return null;
+  if (raw !== cachedRaw) {
+    cachedRaw = raw;
+    try {
+      cachedParsed = JSON.parse(raw) as GameResults;
+    } catch {
+      cachedParsed = null;
+    }
+  }
+  return cachedParsed;
+}
+
+function getSnapshot(): GameResults | null {
+  return parseResults(sessionStorage.getItem(STORAGE_KEY));
+}
+
+// The server has no sessionStorage, so it always reports "no results". Reading
+// through useSyncExternalStore keeps the server and the first client render in
+// agreement, then picks up the stored results right after hydration.
+function useStoredResults() {
+  const getServerSnapshot = useCallback(() => null as GameResults | null, []);
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+}
 
 export default function ResultsPage() {
-  const router = useRouter();
-  const [results] = useState<GameResults | null>(() => {
-    if (typeof window === 'undefined') return null;
-    const stored = sessionStorage.getItem('gameResults');
-    return stored ? JSON.parse(stored) : null;
-  });
+  const results = useStoredResults();
 
   if (!results) {
     return (
-      <div className="min-h-screen bg-zinc-50 flex items-center justify-center">
-        <div className="text-center">
-          <p className="text-zinc-500 mb-4">No results found</p>
-          <button
-            onClick={() => router.push('/select')}
-            className="px-4 py-2 bg-green-600 text-white rounded-lg"
+      <main id="main" className="min-h-screen bg-zinc-50 flex items-center justify-center px-6">
+        <div className="max-w-sm w-full text-center">
+          <h1 className="text-xl font-semibold mb-2">No Results Yet</h1>
+          <p className="text-zinc-600 mb-6 text-pretty">
+            Finish a line to see your speed, accuracy and distance here.
+          </p>
+          <Link
+            href="/select"
+            className="inline-block px-4 py-2 bg-sbahn-green text-white rounded-lg hover:bg-sbahn-green-dark transition-colors"
           >
-            Choose a line
-          </button>
+            Choose a Line
+          </Link>
         </div>
-      </div>
+      </main>
     );
   }
 
+  const stats = [
+    { label: 'WPM', value: formatInteger(results.wpm) },
+    { label: 'Accuracy', value: `${formatInteger(results.accuracy)}%` },
+    { label: 'Avg speed', value: `${formatInteger(results.avgSpeed)} km/h` },
+    { label: 'Top speed', value: `${formatInteger(results.topSpeed)} km/h` },
+    { label: 'Distance', value: `${formatDecimal(results.totalDistance)} km` },
+    { label: 'Time', value: formatDuration(results.totalTime) },
+  ];
+
   return (
-    <div className="min-h-screen bg-zinc-50 flex flex-col items-center justify-center px-6 py-12">
-      <div className="max-w-lg w-full bg-white rounded-2xl shadow-lg p-8 text-center">
-        <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-          <svg
-            className="w-10 h-10 text-green-600"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
+    <main id="main" className="min-h-screen bg-zinc-50 flex flex-col items-center justify-center px-6 py-12">
+      <div className="max-w-lg w-full">
+        <p className="text-center text-sm text-zinc-600 mb-5">Line complete</p>
+
+        <h1 className="mb-8">
+          <span className="sbahn-sign sbahn-sign--plate block">
+            <span className="station-target">{results.lineName}</span>
+          </span>
+        </h1>
+
+        <div className="bg-white rounded-2xl shadow-lg p-6">
+          <div className="text-xs text-zinc-500 mb-3">
+            {formatInteger(results.stationCount)} stations &middot;{' '}
+            {formatInteger(results.totalKeystrokes)} keystrokes &middot;{' '}
+            {formatInteger(results.errors)} errors
+          </div>
+
+          <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 mb-6">
+            {results.stations.map((name, index) => (
+              <li key={index} className="flex min-w-0 items-center gap-1.5">
+                {index > 0 && (
+                  <span
+                    className="h-1.5 w-1.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: results.lineColor }}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="text-sm text-zinc-700 break-words">{name}</span>
+              </li>
+            ))}
+          </ol>
+
+          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-zinc-200 bg-zinc-200 sm:grid-cols-3">
+            {stats.map((stat) => (
+              <div key={stat.label} className="bg-white p-4 text-center">
+                <dd className="text-lg font-bold tabular-nums text-zinc-900">
+                  {stat.value}
+                </dd>
+                <dt className="text-xs text-zinc-500">{stat.label}</dt>
+              </div>
+            ))}
+          </dl>
+        </div>
+
+        <div className="mt-6 flex gap-3">
+          <Link
+            href={`/play?city=${results.cityId}&line=${results.lineId}`}
+            className="flex-1 py-3 px-4 bg-sbahn-green text-white font-medium rounded-lg text-center hover:bg-sbahn-green-dark active:bg-sbahn-green-dark transition-colors"
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M5 13l4 4L19 7"
-            />
-          </svg>
-        </div>
-
-        <h1 className="text-2xl font-bold mb-2">Line Complete!</h1>
-        <div className="flex items-center justify-center gap-2 mb-8">
-          <div
-            className="w-6 h-6 rounded-full"
-            style={{ backgroundColor: results.lineColor }}
-          />
-          <p className="text-zinc-600">{results.lineName}</p>
-        </div>
-
-        <div className="grid grid-cols-3 gap-4 mb-6">
-          <div className="bg-zinc-50 rounded-lg p-4">
-            <div className="text-2xl font-bold text-zinc-900">{results.wpm}</div>
-            <div className="text-xs text-zinc-500">WPM</div>
-          </div>
-          <div className="bg-zinc-50 rounded-lg p-4">
-            <div className="text-2xl font-bold text-zinc-900">{results.accuracy}%</div>
-            <div className="text-xs text-zinc-500">Accuracy</div>
-          </div>
-          <div className="bg-zinc-50 rounded-lg p-4">
-            <div className="text-2xl font-bold text-zinc-900">{results.avgSpeed}</div>
-            <div className="text-xs text-zinc-500">km/h avg</div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-4 mb-6">
-          <div className="bg-zinc-50 rounded-lg p-4">
-            <div className="text-sm text-zinc-500 mb-1">Top Speed</div>
-            <div className="text-xl font-bold tabular-nums">{results.topSpeed} km/h</div>
-          </div>
-          <div className="bg-zinc-50 rounded-lg p-4">
-            <div className="text-sm text-zinc-500 mb-1">Distance</div>
-            <div className="text-xl font-bold tabular-nums">{results.totalDistance.toFixed(1)} km</div>
-          </div>
-        </div>
-
-        <div className="bg-zinc-50 rounded-lg p-4 mb-6">
-          <div className="text-sm text-zinc-500 mb-1">Total Time</div>
-          <div className="text-xl font-bold tabular-nums">{formatTime(results.totalTime)}</div>
-        </div>
-
-        <div className="text-sm text-zinc-500 mb-6">
-          {results.stationCount} stations &middot; {results.totalKeystrokes} keystrokes &middot; {results.errors} errors
-        </div>
-
-        <div className="flex gap-3">
-          <button
-            onClick={() => router.push(`/play?city=${results.cityId}&line=${results.lineId}`)}
-            className="flex-1 py-3 px-4 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition-colors"
+            Restart This Line
+          </Link>
+          <Link
+            href="/select"
+            className="flex-1 py-3 px-4 bg-zinc-100 text-zinc-700 font-medium rounded-lg text-center hover:bg-zinc-200 active:bg-zinc-200 transition-colors"
           >
-            Play Again
-          </button>
-          <button
-            onClick={() => router.push('/select')}
-            className="flex-1 py-3 px-4 bg-zinc-100 text-zinc-700 font-medium rounded-lg hover:bg-zinc-200 transition-colors"
-          >
-            Choose Line
-          </button>
+            Choose Another Line
+          </Link>
         </div>
       </div>
-    </div>
+    </main>
   );
-}
-
-function formatTime(ms: number): string {
-  const seconds = Math.floor(ms / 1000);
-  const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = seconds % 60;
-  return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
 }

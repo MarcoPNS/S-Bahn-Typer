@@ -12,12 +12,20 @@ export function ProgressBar({ current, total, color = '#00843D' }: ProgressBarPr
       <div className="flex justify-between text-sm mb-1">
         <span className="text-zinc-500">Progress</span>
         <span className="font-medium tabular-nums">
-          {current} / {total}
+          {current} of {total}
         </span>
       </div>
-      <div className="h-2 bg-zinc-200 rounded-full overflow-hidden">
+      <div
+        className="h-2 bg-zinc-200 rounded-full overflow-hidden"
+        role="progressbar"
+        aria-label="Route progress"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={current}
+        aria-valuetext={`${current} of ${total} stations`}
+      >
         <div
-          className="h-full rounded-full transition-all duration-300 ease-out"
+          className="h-full rounded-full transition-[width] duration-300 ease-out"
           style={{
             width: `${percentage}%`,
             backgroundColor: color,

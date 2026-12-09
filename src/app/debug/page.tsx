@@ -1,8 +1,10 @@
 'use client';
 
-import { useState, useRef } from 'react';
-import { Network, Line, NetworkStation } from '@/data/types';
+import { useState, useRef, useCallback } from 'react';
+import { NetworkStation } from '@/data/types';
 import { getNetworkById } from '@/data';
+
+const NUDGE_STEP = 4;
 
 export default function DebugPage() {
   const [networkId, setNetworkId] = useState('rhein-ruhr');
@@ -10,35 +12,47 @@ export default function DebugPage() {
   const [hoveredStationId, setHoveredStationId] = useState<string | null>(null);
   const [updatedStations, setUpdatedStations] = useState<Map<string, { x: number; y: number }>>(new Map());
   const [copied, setCopied] = useState(false);
+  const [confirmingReset, setConfirmingReset] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
 
   const network = getNetworkById(networkId);
 
-  const handleStationMouseDown = (e: React.MouseEvent, stationId: string) => {
+  const getStationPosition = (station: NetworkStation) => {
+    const updated = updatedStations.get(station.id);
+    return updated ? { x: updated.x, y: updated.y } : { x: station.x, y: station.y };
+  };
+
+  const toSvgPoint = useCallback((clientX: number, clientY: number) => {
+    const svg = svgRef.current;
+    if (!svg) return null;
+    const pt = svg.createSVGPoint();
+    pt.x = clientX;
+    pt.y = clientY;
+    return pt.matrixTransform(svg.getScreenCTM()?.inverse());
+  }, []);
+
+  // Pointer events cover mouse, touch and pen through a single code path.
+  const handleStationPointerDown = (e: React.PointerEvent, stationId: string) => {
     e.preventDefault();
     e.stopPropagation();
+    (e.target as Element).setPointerCapture?.(e.pointerId);
     setDraggingStationId(stationId);
     setHoveredStationId(stationId);
   };
 
-  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
-    if (!draggingStationId || !svgRef.current) return;
-    
-    const svg = svgRef.current;
-    const pt = svg.createSVGPoint();
-    pt.x = e.clientX;
-    pt.y = e.clientY;
-    
-    const svgP = pt.matrixTransform(svg.getScreenCTM()?.inverse());
-    
-    setUpdatedStations(prev => {
+  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!draggingStationId) return;
+    const svgP = toSvgPoint(e.clientX, e.clientY);
+    if (!svgP) return;
+
+    setUpdatedStations((prev) => {
       const newMap = new Map(prev);
       newMap.set(draggingStationId, { x: svgP.x, y: svgP.y });
       return newMap;
     });
   };
 
-  const handleMouseUp = () => {
+  const handlePointerUp = () => {
     setDraggingStationId(null);
   };
 
@@ -48,9 +62,31 @@ export default function DebugPage() {
     }
   };
 
-  const getStationPosition = (station: NetworkStation) => {
-    const updated = updatedStations.get(station.id);
-    return updated ? { x: updated.x, y: updated.y } : { x: station.x, y: station.y };
+  /** Keyboard equivalent of dragging: arrow keys nudge the focused station. */
+  const handleStationKeyDown = (e: React.KeyboardEvent, stationId: string) => {
+    const deltas: Record<string, [number, number]> = {
+      ArrowLeft: [-NUDGE_STEP, 0],
+      ArrowRight: [NUDGE_STEP, 0],
+      ArrowUp: [0, -NUDGE_STEP],
+      ArrowDown: [0, NUDGE_STEP],
+    };
+    const delta = deltas[e.key];
+    if (!delta) return;
+
+    e.preventDefault();
+    const station = network?.stations.find((s) => s.id === stationId);
+    if (!station) return;
+    const current = getStationPosition(station);
+
+    setUpdatedStations((prev) => {
+      const newMap = new Map(prev);
+      newMap.set(stationId, {
+        x: current.x + delta[0],
+        y: current.y + delta[1],
+      });
+      return newMap;
+    });
+    setHoveredStationId(stationId);
   };
 
   const generateStationsArray = () => {
@@ -78,71 +114,106 @@ export default function DebugPage() {
     setUpdatedStations(new Map());
     setDraggingStationId(null);
     setHoveredStationId(null);
+    setConfirmingReset(false);
   };
 
   if (!network) {
     return (
-      <div className="p-8">
-        <h1 className="text-2xl font-bold mb-4">Network not found</h1>
-      </div>
+      <main id="main" className="p-8">
+        <h1 className="text-2xl font-bold mb-4">Network Not Found</h1>
+      </main>
     );
   }
 
   return (
-    <div className="p-8 max-w-none">
+    <main id="main" className="p-8 max-w-none">
       <div className="mb-4 flex items-center gap-4 flex-wrap">
-        <h1 className="text-2xl font-bold">Debug Mode - {network.name}</h1>
-        <select
-          value={networkId}
-          onChange={(e) => {
-            setNetworkId(e.target.value);
-            resetPositions();
-          }}
-          className="px-3 py-2 border rounded"
-        >
-          <option value="rhein-ruhr">Rhein-Ruhr</option>
-          <option value="berlin">Berlin</option>
-        </select>
+        <h1 className="text-2xl font-bold">Debug mode: {network.name}</h1>
+        <div className="flex items-center gap-2">
+          <label htmlFor="network-select" className="text-sm text-zinc-600">
+            Network
+          </label>
+          <select
+            id="network-select"
+            value={networkId}
+            onChange={(e) => {
+              setNetworkId(e.target.value);
+              resetPositions();
+            }}
+            className="px-3 py-2 border border-zinc-300 rounded bg-white text-zinc-900"
+          >
+            <option value="rhein-ruhr">Rhein-Ruhr</option>
+            <option value="berlin">Berlin</option>
+          </select>
+        </div>
+        {confirmingReset ? (
+          <div className="flex items-center gap-2" role="group" aria-label="Confirm reset">
+            <span className="text-sm text-zinc-700">Discard all moved stations?</span>
+            <button
+              type="button"
+              onClick={resetPositions}
+              className="px-4 py-2 bg-sbahn-red text-white rounded hover:bg-red-900 transition-colors"
+            >
+              Discard Changes
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmingReset(false)}
+              className="px-4 py-2 bg-zinc-100 text-zinc-700 rounded hover:bg-zinc-200 transition-colors"
+            >
+              Keep Changes
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConfirmingReset(true)}
+            className="px-4 py-2 bg-zinc-500 text-white rounded hover:bg-zinc-600 transition-colors"
+          >
+            Reset
+          </button>
+        )}
         <button
-          onClick={resetPositions}
-          className="px-4 py-2 bg-gray-500 text-white rounded hover:bg-gray-600"
-        >
-          Reset
-        </button>
-        <button
+          type="button"
           onClick={copyToClipboard}
-          className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+          className="px-4 py-2 bg-sbahn-green text-white rounded hover:bg-sbahn-green-dark transition-colors"
         >
-          {copied ? 'Copied!' : 'Copy Stations'}
+          Copy Stations
         </button>
+        <span aria-live="polite" aria-atomic="true" className="text-sm text-zinc-600">
+          {copied ? 'Copied to clipboard' : ''}
+        </span>
       </div>
-      
-      <div className="mb-4 text-sm text-gray-600">
+
+      <div className="mb-4 text-sm text-zinc-600">
         <p>• Hover over stations to see their names</p>
         <p>• Drag stations to reposition them</p>
-        <p>• Click "Copy Stations" to copy the updated coordinates</p>
+        <p>• Focus a station and use the arrow keys to nudge it</p>
+        <p>• Click &quot;Copy Stations&quot; to copy the updated coordinates</p>
         {updatedStations.size > 0 && (
-          <p className="text-orange-600 font-semibold">• {updatedStations.size} station(s) moved</p>
+          <p className="text-sbahn-red font-semibold">• {updatedStations.size} station(s) moved</p>
         )}
       </div>
 
-      <div className="overflow-auto border-2 border-gray-300 bg-gray-50" style={{ maxHeight: '80vh' }}>
+      <div className="overflow-auto border-2 border-zinc-300 bg-zinc-50" style={{ maxHeight: '80vh' }}>
         <svg
           ref={svgRef}
           viewBox="-100 -100 1700 1100"
           className="w-full h-auto"
-          style={{ 
+          style={{
             minWidth: '1200px',
             minHeight: '800px',
-            cursor: draggingStationId ? 'grabbing' : 'default'
+            cursor: draggingStationId ? 'grabbing' : 'default',
+            touchAction: 'none',
           }}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
-          onMouseLeave={handleMouseUp}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onPointerLeave={handlePointerUp}
         >
           {/* Render all lines */}
           {network.lines.map(line => (
-            <g key={line.id}>
+            <g key={line.id} aria-hidden="true">
               {/* Render line path */}
               <polyline
                 points={line.stops
@@ -200,10 +271,16 @@ export default function DebugPage() {
               <g
                 key={station.id}
                 transform={`translate(${pos.x} ${pos.y})`}
-                onMouseDown={(e) => handleStationMouseDown(e, station.id)}
+                role="button"
+                tabIndex={0}
+                aria-label={`${station.name}. Use arrow keys to move.`}
+                onPointerDown={(e) => handleStationPointerDown(e, station.id)}
                 onClick={() => handleStationClick(station.id)}
-                onMouseEnter={() => !draggingStationId && setHoveredStationId(station.id)}
-                onMouseLeave={() => !draggingStationId && setHoveredStationId(null)}
+                onKeyDown={(e) => handleStationKeyDown(e, station.id)}
+                onFocus={() => setHoveredStationId(station.id)}
+                onBlur={() => setHoveredStationId(null)}
+                onPointerEnter={() => !draggingStationId && setHoveredStationId(station.id)}
+                onPointerLeave={() => !draggingStationId && setHoveredStationId(null)}
                 style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
               >
                 <circle
@@ -231,6 +308,6 @@ export default function DebugPage() {
           })}
         </svg>
       </div>
-    </div>
+    </main>
   );
 }

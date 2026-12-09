@@ -30,6 +30,7 @@ export interface GameResults {
   topSpeed: number;         // Peak speed in km/h
   totalDistance: number;    // Total route distance in km
   stationCount: number;     // Number of stations on the line
+  stations: string[];       // Station names in travel order
   totalKeystrokes: number;
   errors: number;
   stationTimes: number[];
@@ -259,6 +260,7 @@ export function buildResults(
     topSpeed: calculateTopSpeed(stations, state.stationTimes, state.startTime),
     totalDistance: calculateTotalDistance(stations),
     stationCount: stations.length,
+    stations: stations.map((s) => s.station.name),
     totalKeystrokes: state.totalKeystrokes,
     errors: state.errors,
     stationTimes: state.stationTimes,

@@ -1,10 +1,31 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { Network, Line, NetworkStation } from '@/data/types';
 import { resolveStations, buildLinePath } from '@/data';
 import { Train } from './Train';
 import { getStationProgress } from '@/lib/svg-path';
+
+/**
+ * Tracks the user's reduced-motion preference so decorative motion can be
+ * swapped for a static equivalent. SVG SMIL animation cannot be disabled from
+ * CSS, so the pulse has to be conditional at the component level.
+ */
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
+function subscribeToMotionPreference(onChange: () => void) {
+  const query = window.matchMedia(REDUCED_MOTION_QUERY);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+
+export function usePrefersReducedMotion(): boolean {
+  return useSyncExternalStore(
+    subscribeToMotionPreference,
+    () => window.matchMedia(REDUCED_MOTION_QUERY).matches,
+    () => false
+  );
+}
 
 interface NetworkMapProps {
   network: Network;
@@ -84,12 +105,15 @@ export function NetworkMap({
   // Calculate train position
   const trainPos = computeTrainPosition(resolvedStations, currentStationIndex, typedLength);
 
-  // Camera positioning to follow the train
-  const target = { x: trainPos.x, y: trainPos.y };
+  // Camera follows the train by moving the viewBox window, which keeps the
+  // world at its natural scale (no CSS transform on an SVG <g>).
   const viewBoxWidth = 900;
   const viewBoxHeight = 850;
-  const translateX = viewBoxWidth / 2 - target.x * zoom;
-  const translateY = viewBoxHeight / 2 - target.y * zoom;
+  const scaledWidth = viewBoxWidth / zoom;
+  const scaledHeight = viewBoxHeight / zoom;
+  const viewBoxX = trainPos.x - scaledWidth / 2;
+  const viewBoxY = trainPos.y - scaledHeight / 2;
+  const viewBox = `${viewBoxX} ${viewBoxY} ${scaledWidth} ${scaledHeight}`;
 
   // Collect all station IDs across all lines for filtering
   const allStationIds = useMemo(() => {
@@ -112,20 +136,16 @@ export function NetworkMap({
   }, [activeLine.stops]);
 
   const activeResolved = resolvedStations[currentStationIndex];
+  const reducedMotion = usePrefersReducedMotion();
 
   return (
     <svg
-      viewBox={`0 0 ${viewBoxWidth} ${viewBoxHeight}`}
+      viewBox={viewBox}
       className="w-full h-full"
+      role="img"
       aria-label={`${activeLine.name} map`}
     >
-      <g
-        className="camera-world"
-        style={{
-          transform: `translate(${translateX}px, ${translateY}px) scale(${zoom})`,
-          transition: 'transform 0.3s ease-out',
-        }}
-      >
+      <g className="camera-world">
         {/* Render all lines in the network */}
         {network.lines.map((line) => {
           const lineResolved = resolveStations(network, line);
@@ -133,7 +153,7 @@ export function NetworkMap({
           const isActive = line.id === activeLine.id;
 
           return (
-            <g key={line.id}>
+            <g key={line.id} aria-hidden="true">
               <path
                 d={linePath}
                 fill="none"
@@ -141,7 +161,7 @@ export function NetworkMap({
                 strokeWidth={isActive ? 6 : 4}
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                opacity={isActive ? 1 : 0.2}
+                opacity={isActive ? 1 : 0.35}
                 style={{ transition: 'opacity 0.3s ease' }}
               />
             </g>
@@ -169,6 +189,7 @@ export function NetworkMap({
                 isCurrent={isCurrent}
                 isCompleted={isCompleted}
                 lineColor={activeLine.color}
+                reducedMotion={reducedMotion}
               />
             );
           })}
@@ -201,12 +222,14 @@ function StationDot({
   isCurrent,
   isCompleted,
   lineColor,
+  reducedMotion,
 }: {
   station: NetworkStation;
   isActiveLine: boolean;
   isCurrent: boolean;
   isCompleted: boolean;
   lineColor: string;
+  reducedMotion: boolean;
 }) {
   // Base size depends on station type (major vs regular)
   const baseRadius = station.type === 'main' ? 6 : 4;
@@ -228,6 +251,7 @@ function StationDot({
     <g
       transform={`translate(${station.x} ${station.y})`}
       opacity={opacity}
+      aria-hidden="true"
       style={{ transition: 'opacity 0.3s ease' }}
     >
       {/* Station dot */}
@@ -238,7 +262,8 @@ function StationDot({
         strokeWidth={strokeWidth}
       />
       
-      {/* Pulsing animation for current station */}
+      {/* Current station marker: pulsing ring, or a static one when the user
+          prefers reduced motion */}
       {isCurrent && (
         <circle
           r={radius + 4}
@@ -247,20 +272,24 @@ function StationDot({
           strokeWidth="2"
           opacity="0.6"
         >
-          <animate
-            attributeName="r"
-            from={String(radius + 2)}
-            to={String(radius + 10)}
-            dur="1s"
-            repeatCount="indefinite"
-          />
-          <animate
-            attributeName="opacity"
-            from="0.6"
-            to="0"
-            dur="1s"
-            repeatCount="indefinite"
-          />
+          {!reducedMotion && (
+            <>
+              <animate
+                attributeName="r"
+                from={String(radius + 2)}
+                to={String(radius + 10)}
+                dur="1s"
+                repeatCount="indefinite"
+              />
+              <animate
+                attributeName="opacity"
+                from="0.6"
+                to="0"
+                dur="1s"
+                repeatCount="indefinite"
+              />
+            </>
+          )}
         </circle>
       )}
       
@@ -270,14 +299,18 @@ function StationDot({
           x={radius + 9}
           y={0}
           textAnchor="start"
-          fontSize={station.type === 'main' ? '11' : '9'}
+          fontSize={station.type === 'main' ? '12' : '11'}
           fontWeight={isCurrent ? '700' : station.type === 'main' ? '600' : '400'}
           fill={isCurrent ? lineColor : isActiveLine ? '#333' : '#999'}
           fontFamily="system-ui, sans-serif"
           stroke="white"
           strokeWidth="2.5"
           paintOrder="stroke"
-          style={{ transform: 'rotate(-45deg)' }}
+          style={{
+            transform: 'rotate(-45deg)',
+            transformBox: 'fill-box',
+            transformOrigin: 'center',
+          }}
         >
           {station.name}
         </text>

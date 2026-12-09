@@ -3,11 +3,14 @@
 import { Suspense } from 'react';
 import { useReducer, useEffect, useCallback, useState, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { SbahnMap } from '@/components/SbahnMap';
 import { StationInput } from '@/components/StationInput';
 import { Speedometer } from '@/components/Speedometer';
 import { ProgressBar } from '@/components/ProgressBar';
 import { getLineById, resolveStations } from '@/data';
+import { formatDuration } from '@/lib/format';
+import { pickTextOn } from '@/lib/color';
 import {
   gameReducer,
   initialState,
@@ -113,49 +116,53 @@ function PlayContent() {
 
   if (!network || !line || !currentStation) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <main id="main" className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <h1 className="text-2xl font-bold mb-4">Line not found</h1>
-          <button
-            onClick={() => router.push('/select')}
-            className="px-4 py-2 bg-green-600 text-white rounded-lg"
+          <h1 className="text-2xl font-bold mb-4">Line Not Found</h1>
+          <Link
+            href="/select"
+            className="inline-block px-4 py-2 bg-sbahn-green text-white rounded-lg hover:bg-sbahn-green-dark transition-colors"
           >
-            Choose a line
-          </button>
+            Choose a Line
+          </Link>
         </div>
-      </div>
+      </main>
     );
   }
 
   const accuracy = calculateAccuracy(state.totalKeystrokes, state.errors);
 
   return (
-    <div className="game-screen">
+    <main id="main" className="game-screen">
       <header className="game-topbar">
-        <div className="flex items-center gap-4">
-          <h1 className="text-lg font-bold">S-BAHN TYPER</h1>
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+          <h1 className="shrink-0 text-base font-bold sm:text-lg">
+            S-Bahn{"\u00A0"}Typer
+          </h1>
           <div
-            className="px-3 py-1 rounded-full text-white text-sm font-medium"
-            style={{ backgroundColor: line.color }}
+            className="min-w-0 truncate px-3 py-1 rounded-full text-sm font-medium"
+            style={{ backgroundColor: line.color, color: pickTextOn(line.color) }}
           >
             {line.name}
           </div>
         </div>
-        <div className="flex items-center gap-6">
-          <div className="text-center">
+        <div className="flex shrink-0 items-center gap-4 sm:gap-6">
+          {/* Stats update ~10x/second; announced politely so screen-reader
+              users hear progress without being interrupted mid-sentence. */}
+          <div className="text-center" aria-live="polite" aria-atomic="true">
             <div className="text-xs text-zinc-500">Accuracy</div>
             <div className="font-bold tabular-nums">{accuracy}%</div>
           </div>
-          <div className="text-center">
+          <div className="text-center" aria-live="polite" aria-atomic="true">
             <div className="text-xs text-zinc-500">WPM</div>
             <div className="font-bold tabular-nums">{wpm}</div>
           </div>
-          <button
-            onClick={() => router.push('/select')}
-            className="px-4 py-2 text-sm text-zinc-600 hover:text-zinc-900 transition-colors"
+          <Link
+            href="/select"
+            className="px-2 py-2 text-sm text-zinc-600 hover:text-zinc-900 transition-colors sm:px-4"
           >
-            Exit
-          </button>
+            End Run
+          </Link>
         </div>
       </header>
 
@@ -170,18 +177,20 @@ function PlayContent() {
       </div>
 
       <div className="dashboard">
-        <Speedometer speed={speed} />
-        <div className="flex-1 max-w-md mx-8">
+        <div className="shrink-0">
+          <Speedometer speed={speed} />
+        </div>
+        <div className="min-w-0 flex-1 sm:mx-8">
           <ProgressBar
             current={state.currentStationIndex}
             total={resolvedStations.length}
             color={line.color}
           />
         </div>
-        <div className="text-center">
+        <div className="shrink-0 text-center">
           <div className="text-xs text-zinc-500">Time</div>
           <div className="font-bold tabular-nums">
-            {formatTime(elapsedTime)}
+            {formatDuration(elapsedTime)}
           </div>
         </div>
       </div>
@@ -196,21 +205,26 @@ function PlayContent() {
           nextStation={nextStation}
         />
       </div>
-    </div>
+    </main>
   );
 }
 
 export default function PlayPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading...</div>}>
+    <Suspense
+      fallback={
+        <main
+          id="main"
+          className="min-h-screen flex items-center justify-center bg-zinc-50"
+        >
+          <div className="text-center">
+            <h1 className="text-xl font-bold mb-2">S-Bahn{"\u00A0"}Typer</h1>
+            <p className="text-zinc-600">Loading the line…</p>
+          </div>
+        </main>
+      }
+    >
       <PlayContent />
     </Suspense>
   );
-}
-
-function formatTime(ms: number): string {
-  const seconds = Math.floor(ms / 1000);
-  const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = seconds % 60;
-  return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
 }

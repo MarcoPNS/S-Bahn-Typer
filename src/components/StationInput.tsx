@@ -25,10 +25,14 @@ export function StationInput({
   const name = station.station.name;
 
   useEffect(() => {
-    inputRef.current?.focus();
+    // preventScroll keeps the viewport from jumping to the input on every
+    // station change — the sign is already on screen.
+    inputRef.current?.focus({ preventScroll: true });
   }, [station.station.id]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return;
+
     if (e.key === 'Backspace') {
       e.preventDefault();
       onDelete();
@@ -39,18 +43,29 @@ export function StationInput({
   };
 
   return (
-    <div className="flex items-center gap-4 w-full max-w-3xl">
+    <div className="flex w-full max-w-3xl flex-col items-center gap-2 sm:flex-row sm:items-center sm:gap-4">
       {previousStation && (
-        <div className="flex items-center gap-2 text-sm text-zinc-500 min-w-[120px]">
-          <span className="text-lg">&larr;</span>
-          <div>
-            <div className="text-xs text-zinc-400">Previous</div>
-            <div className="font-medium">{previousStation.station.name}</div>
+        <div className="hidden min-w-[120px] items-center gap-2 text-sm text-zinc-500 sm:flex">
+          <span className="text-lg" aria-hidden="true">&larr;</span>
+          <div className="min-w-0">
+            <div className="text-xs text-zinc-500">Previous</div>
+            <div className="truncate font-medium">{previousStation.station.name}</div>
           </div>
         </div>
       )}
 
-      <div className="flex-1 flex flex-col items-center">
+      {(previousStation || nextStation) && (
+        <div className="flex w-full items-center justify-between gap-4 text-xs text-zinc-500 sm:hidden">
+          <span className="min-w-0 truncate">
+            {previousStation ? `\u2190 ${previousStation.station.name}` : ''}
+          </span>
+          <span className="min-w-0 truncate text-right">
+            {nextStation ? `${nextStation.station.name} \u2192` : ''}
+          </span>
+        </div>
+      )}
+
+      <div className="station-input-shell flex-1">
         <div className="sbahn-sign">
           <div className="station-target">
             {name.split('').map((char, index) => {
@@ -73,10 +88,10 @@ export function StationInput({
         <input
           ref={inputRef}
           type="text"
-          value=""
-          onChange={() => {}}
+          name="station-input"
+          defaultValue=""
           onKeyDown={handleKeyDown}
-          className="opacity-0 absolute w-0 h-0"
+          className="sbahn-type-overlay"
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
@@ -85,12 +100,12 @@ export function StationInput({
       </div>
 
       {nextStation && (
-        <div className="flex items-center gap-2 text-sm text-zinc-500 min-w-[120px] justify-end">
-          <div className="text-right">
-            <div className="text-xs text-zinc-400">Next</div>
-            <div className="font-medium">{nextStation.station.name}</div>
+        <div className="hidden min-w-[120px] items-center justify-end gap-2 text-right text-sm text-zinc-500 sm:flex">
+          <div className="min-w-0">
+            <div className="text-xs text-zinc-500">Next</div>
+            <div className="truncate font-medium">{nextStation.station.name}</div>
           </div>
-          <span className="text-lg">&rarr;</span>
+          <span className="text-lg" aria-hidden="true">&rarr;</span>
         </div>
       )}
     </div>
