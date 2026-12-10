@@ -12,7 +12,7 @@ S-Bahn Typer transforms typing practice into an engaging transit adventure. Play
 ### Currently Available Networks
 
 - **Rhein-Ruhr** (9 lines: S1, S2, S3, S4, S5, S7, S8, S9, S68)
-- **Berlin** (2 lines: S1, S2)
+- **Berlin** (16 lines, matching the 2026 Linienplan: S1, S2, S3, S5, S7, S8, S9, S15, S25, S26, S41, S42, S46, S47, S75, S85)
 
 ## ✨ Features
 

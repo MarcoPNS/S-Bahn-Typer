@@ -111,8 +111,33 @@ export function NetworkMap({
   const viewBoxHeight = 850;
   const scaledWidth = viewBoxWidth / zoom;
   const scaledHeight = viewBoxHeight / zoom;
-  const viewBoxX = trainPos.x - scaledWidth / 2;
-  const viewBoxY = trainPos.y - scaledHeight / 2;
+
+  // Keep the camera inside the network bounds so termini are not stranded
+  // in empty space. If the network is smaller than the viewport, center it.
+  const bounds = useMemo(() => {
+    const xs = network.stations.map((s) => s.x);
+    const ys = network.stations.map((s) => s.y);
+    return {
+      minX: Math.min(...xs) - 80,
+      maxX: Math.max(...xs) + 80,
+      minY: Math.min(...ys) - 80,
+      maxY: Math.max(...ys) + 80,
+    };
+  }, [network.stations]);
+
+  const clamp = (value: number, min: number, max: number) =>
+    min <= max ? Math.max(min, Math.min(value, max)) : (min + max) / 2;
+
+  const viewBoxX = clamp(
+    trainPos.x - scaledWidth / 2,
+    bounds.minX,
+    bounds.maxX - scaledWidth
+  );
+  const viewBoxY = clamp(
+    trainPos.y - scaledHeight / 2,
+    bounds.minY,
+    bounds.maxY - scaledHeight
+  );
   const viewBox = `${viewBoxX} ${viewBoxY} ${scaledWidth} ${scaledHeight}`;
 
   // Collect all station IDs across all lines for filtering
