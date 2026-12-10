@@ -2,7 +2,7 @@
 
 A typing game that lets you race through German S-Bahn networks by typing station names. Inspired by Metro Typing (Seoul) and similar typing games.
 
-![S-Bahn Typer](https://img.shields.io/badge/version-0.1.0-blue)
+![S-Bahn Typer](https://img.shields.io/github/v/release/MarcoPNS/S-Bahn-Typer?label=version)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 ## 🚂 About
@@ -187,13 +187,13 @@ The debug page (`/debug`) provides tools for network development:
 
 ### Commit Messages
 
-Releases are automated with [release-please](https://github.com/googleapis/release-please) based on [Conventional Commits](https://www.conventionalcommits.org/):
+Releases are automated with [semantic-release](https://github.com/semantic-release/semantic-release) from [Conventional Commits](https://www.conventionalcommits.org/):
 
-- `fix: ...` → patch release (`0.1.x`)
-- `feat: ...` → minor release (`0.x.0`)
-- `feat!: ...` or a `BREAKING CHANGE:` footer → major release (`x.0.0`)
+- `fix: ...` → patch release
+- `feat: ...` → minor release
+- `feat!: ...` or a `BREAKING CHANGE:` footer → major release
 
-Every push to `main` updates a release PR that bumps `package.json` and `CHANGELOG.md`. Merging it creates the version tag and GitHub release. Commits that don't follow the convention are ignored when calculating the next version.
+Every push to `main` that contains such a commit creates a git tag and GitHub release automatically. Commits that don't follow the convention are ignored when calculating the next version.
 
 ### What to Contribute
 
