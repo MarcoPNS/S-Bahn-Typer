@@ -181,9 +181,19 @@ The debug page (`/debug`) provides tools for network development:
 2. Create a feature branch (`git checkout -b feature/add-munich-network`)
 3. Add your network data following the structure above
 4. Test the network in development mode
-5. Commit your changes (`git commit -m 'Add Munich S-Bahn network'`)
+5. Commit your changes (see [Commit Messages](#commit-messages))
 6. Push to your branch (`git push origin feature/add-munich-network`)
 7. Open a Pull Request
+
+### Commit Messages
+
+Releases are automated with [release-please](https://github.com/googleapis/release-please) based on [Conventional Commits](https://www.conventionalcommits.org/):
+
+- `fix: ...` → patch release (`0.1.x`)
+- `feat: ...` → minor release (`0.x.0`)
+- `feat!: ...` or a `BREAKING CHANGE:` footer → major release (`x.0.0`)
+
+Every push to `main` updates a release PR that bumps `package.json` and `CHANGELOG.md`. Merging it creates the version tag and GitHub release. Commits that don't follow the convention are ignored when calculating the next version.
 
 ### What to Contribute
 
